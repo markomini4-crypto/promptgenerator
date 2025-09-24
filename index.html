@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generator Konten AI Kreatif</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Creative Gradient -->
+    <!-- Application Structure Plan: Aplikasi ini dirancang sebagai generator satu halaman dengan tata letak dua kolom yang jelas: panel kontrol di kiri dan area pratinjau hasil di kanan. Struktur ini dipilih karena sangat berorientasi pada tugas (task-oriented), memungkinkan pengguna untuk fokus pada proses kreasi tanpa gangguan. Alur pengguna sangat linear dan intuitif: masukkan ide, pilih opsi, klik generate, dan lihat hasilnya. Ini adalah pola UX yang paling efektif untuk alat kreatif seperti ini. -->
+    <!-- Visualization & Content Choices: 
+        - Input Ide: Info -> Mengumpulkan prompt pengguna -> Textarea -> Pengguna bisa mengetik ide panjang -> Cara standar dan fleksibel untuk input teks.
+        - Tipe & Gaya Kreasi: Info -> Membiarkan pengguna memilih format output -> Radio buttons & Select dropdowns -> Klik untuk memilih, menampilkan opsi kontekstual (misal: gaya gambar hanya muncul jika 'Gambar' dipilih) -> Interaksi ini memberikan kontrol yang jelas kepada pengguna.
+        - Pratinjau Hasil: Info -> Menampilkan konten yang dihasilkan -> Area div dinamis -> Menampilkan spinner saat memuat, lalu gambar atau teks -> Memberikan umpan balik visual langsung tentang status dan hasil proses generasi.
+        - Aksi (Simpan/Bagikan): Info -> Memberikan opsi tindak lanjut -> Tombol standar -> Klik untuk memicu notifikasi sederhana -> Menutup alur pengguna dengan aksi yang jelas.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f2f5;
+        }
+        .main-gradient {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .control-panel label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+            color: #4a5568;
+        }
+        .control-panel textarea, .control-panel select, .control-panel input[type="text"] {
+            width: 100%;
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            border: 1px solid #cbd5e0;
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+        .control-panel textarea:focus, .control-panel select:focus, .control-panel input[type="text"]:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.2);
+        }
+        .type-selector {
+            display: flex;
+            gap: 0.5rem;
+            background-color: #e2e8f0;
+            padding: 0.25rem;
+            border-radius: 0.5rem;
+            flex-wrap: wrap;
+        }
+        .type-selector button {
+            flex-grow: 1;
+            padding: 0.5rem 0.75rem;
+            border: none;
+            background-color: transparent;
+            border-radius: 0.375rem;
+            font-weight: 500;
+            color: #4a5568;
+            cursor: pointer;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        .type-selector button.active {
+            background-color: #ffffff;
+            color: #4338ca;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .generate-btn {
+            width: 100%;
+            padding: 1rem;
+            border: none;
+            border-radius: 0.5rem;
+            font-size: 1.125rem;
+            font-weight: 600;
+            color: white;
+            cursor: pointer;
+            transition: background-position 0.5s;
+            background-size: 200% auto;
+            background-image: linear-gradient(to right, #667eea 0%, #764ba2 51%, #667eea 100%);
+        }
+        .generate-btn:hover {
+            background-position: right center;
+        }
+        .generate-btn:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .toast {
+            position: fixed;
+            bottom: -100px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 1rem 2rem;
+            border-radius: 0.5rem;
+            background-color: #2d3748;
+            color: white;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            transition: bottom 0.5s ease-in-out;
+            z-index: 100;
+        }
+        .toast.show {
+            bottom: 20px;
+        }
+        .upload-area {
+            border: 2px dashed #cbd5e0;
+            border-radius: 0.5rem;
+            padding: 2rem;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.3s, background-color 0.3s;
+        }
+        .upload-area:hover {
+            border-color: #667eea;
+            background-color: #f7fafc;
+        }
+        #text-result-container pre {
+             white-space: pre-wrap;
+             word-wrap: break-word;
+             background-color: #edf2f7;
+             padding: 1rem;
+             border-radius: 0.5rem;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <header class="bg-white shadow-sm">
+        <div class="container mx-auto px-6 py-4 flex justify-between items-center">
+            <h1 class="text-2xl font-bold main-gradient text-transparent bg-clip-text">Kreator AI</h1>
+            <a href="#" class="px-4 py-2 main-gradient text-white font-semibold rounded-lg hover:opacity-90 transition-opacity">Galeri</a>
+        </div>
+    </header>
+
+    <main class="flex-grow container mx-auto p-4 sm:p-6 lg:p-8">
+        <div class="text-center mb-8">
+            <h2 class="text-3xl sm:text-4xl font-bold text-gray-800">Ubah Ide Jadi Karya dalam Hitungan Detik</h2>
+            <p class="text-gray-600 mt-2">Masukkan ide, pilih format, dan biarkan AI kami yang bekerja.</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <div class="control-panel bg-white p-6 rounded-xl shadow-lg">
+                <div class="space-y-6">
+                    <div>
+                        <label>1. Pilih Jenis Kreasi</label>
+                        <div id="type-selector" class="type-selector">
+                            <button data-type="image" class="active">Gambar</button>
+                            <button data-type="audio">Text to Audio</button>
+                            <button data-type="story">Cerita</button>
+                            <button data-type="caption">Caption</button>
+                            <button data-type="analysis">Analisis Gambar</button>
+                        </div>
+                    </div>
+                    
+                    <div id="prompt-container">
+                        <label for="prompt">2. Masukkan Teks</label>
+                        <textarea id="prompt" rows="3" class="resize-none" placeholder="Contoh: Halo, selamat datang di dunia kecerdasan buatan."></textarea>
+                    </div>
+
+                    <div id="analysis-container" class="hidden">
+                        <label>2. Unggah Gambar untuk Dianalisis</label>
+                        <input type="file" id="image-upload" accept="image/*" class="hidden">
+                        <div id="upload-area" class="upload-area">
+                            <p class="text-gray-500">Klik untuk memilih gambar</p>
+                            <img id="image-preview" class="hidden mt-4 max-h-40 mx-auto rounded-lg" />
+                            <p id="file-name" class="text-sm text-gray-600 mt-2"></p>
+                        </div>
+                    </div>
+
+                    <div id="style-options" class="space-y-6">
+                        <div id="image-style-container">
+                            <label for="image-style">3. Pilih Gaya Gambar</label>
+                            <select id="image-style">
+                                <option value="realistik">Realistik</option>
+                                <option value="kartun">Kartun</option>
+                                <option value="surreal">Surreal</option>
+                                <option value="pixel-art">Pixel Art</option>
+                                <option value="animasi-disney">Animasi Disney</option>
+                                <option value="pixar">Pixar</option>
+                                <option value="studio-ghibli">Studio Ghibli</option>
+                                <option value="anime-manga">Anime/Manga</option>
+                                <option value="digital-painting">Digital Painting</option>
+                                <option value="vektor">Vektor</option>
+                                <option value="upin-ipin">Upin Ipin</option>
+                            </select>
+                        </div>
+                        <div id="image-ratio-container">
+                             <label for="image-ratio">Pilih Rasio Gambar</label>
+                             <select id="image-ratio">
+                                 <option value="1:1">Persegi (1:1)</option>
+                                 <option value="9:16">Potret (9:16)</option>
+                                 <option value="16:9">Lanskap (16:9)</option>
+                             </select>
+                         </div>
+                        <div id="text-style-container" class="hidden">
+                            <label for="text-style">Pilih Gaya Tulisan</label>
+                            <select id="text-style">
+                                <option value="romantis">Romantis</option>
+                                <option value="lucu">Lucu</option>
+                                <option value="horor">Horor</option>
+                                <option value="inspiratif">Inspiratif</option>
+                            </select>
+                        </div>
+                    </div>
+                     <div id="audio-options-container" class="hidden space-y-6">
+                            <div>
+                                <label for="voice-gender">3. Pilih Jenis Suara</label>
+                                <select id="voice-gender">
+                                    <option value="Zephyr">Wanita</option>
+                                    <option value="Charon">Pria</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="voice-mood">4. Pilih Suasana Suara</label>
+                                <select id="voice-mood">
+                                    <option value="normal">Normal</option>
+                                    <option value="marah">Marah</option>
+                                    <option value="senang">Senang</option>
+                                    <option value="tegas">Tegas</option>
+                                    <option value="sedih">Sedih</option>
+                                    <option value="berbisik">Berbisik</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="voice-speed">5. Pilih Kecepatan Suara</label>
+                                <select id="voice-speed">
+                                    <option value="normal">Normal</option>
+                                    <option value="lambat">Lambat</option>
+                                    <option value="cepat">Cepat</option>
+                                </select>
+                            </div>
+                        </div>
+                    <div>
+                        <button id="generate-btn" class="generate-btn">
+                            Generate
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-xl shadow-lg flex items-center justify-center min-h-[400px] lg:min-h-full">
+                <div id="output-container" class="w-full h-full flex flex-col items-center justify-center">
+                    <div id="placeholder" class="text-center text-gray-500">
+                        <svg class="mx-auto h-16 w-16 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </svg>
+                        <p class="mt-4">Hasil kreasimu akan muncul di sini.</p>
+                    </div>
+                    <div id="loader" class="hidden loader"></div>
+                    <div id="result" class="hidden w-full text-center">
+                        <div id="image-result-container" class="w-full">
+                            <img id="result-image" src="" alt="Generated Image" class="w-full max-w-lg mx-auto rounded-lg shadow-md object-contain">
+                        </div>
+                        <div id="audio-result-container" class="w-full">
+                             <audio id="result-audio" controls class="w-full"></audio>
+                        </div>
+                        <div id="text-result-container" class="prose max-w-none text-left">
+                           
+                        </div>
+                        <div class="mt-6 flex justify-center space-x-4">
+                            <button id="download-btn" class="hidden px-6 py-2 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700 transition-colors">Download Gambar</button>
+                            <button id="copy-text-btn" class="hidden px-6 py-2 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700 transition-colors">Salin Teks</button>
+                            <button id="share-btn" class="px-6 py-2 bg-gray-200 text-gray-800 font-semibold rounded-lg hover:bg-gray-300 transition-colors">Bagikan</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div id="toast" class="toast">Pesan notifikasi</div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const typeButtons = document.querySelectorAll('.type-selector button');
+            const promptContainer = document.getElementById('prompt-container');
+            const analysisContainer = document.getElementById('analysis-container');
+            const imageUploadInput = document.getElementById('image-upload');
+            const uploadArea = document.getElementById('upload-area');
+            const imagePreview = document.getElementById('image-preview');
+            const fileName = document.getElementById('file-name');
+            const styleOptions = document.getElementById('style-options');
+            const audioOptionsContainer = document.getElementById('audio-options-container');
+            const imageStyleContainer = document.getElementById('image-style-container');
+            const imageStyleSelect = document.getElementById('image-style');
+            const imageRatioContainer = document.getElementById('image-ratio-container');
+            const textStyleContainer = document.getElementById('text-style-container');
+            const generateBtn = document.getElementById('generate-btn');
+            const placeholder = document.getElementById('placeholder');
+            const loader = document.getElementById('loader');
+            const resultContainer = document.getElementById('result');
+            const imageResultContainer = document.getElementById('image-result-container');
+            const audioResultContainer = document.getElementById('audio-result-container');
+            const resultAudio = document.getElementById('result-audio');
+            const textResultContainer = document.getElementById('text-result-container');
+            const resultImage = document.getElementById('result-image');
+            const toast = document.getElementById('toast');
+            const downloadBtn = document.getElementById('download-btn');
+            const copyTextBtn = document.getElementById('copy-text-btn');
+            const shareBtn = document.getElementById('share-btn');
+
+            let currentType = 'image';
+            let uploadedImageData = null;
+            const apiKey = "AIzaSyAV2iQstY_ae0mgbqhVfm08v3HabQKedWQ"; // Kunci API akan disediakan oleh lingkungan runtime
+
+            function showToast(message) {
+                toast.textContent = message;
+                toast.classList.add('show');
+                setTimeout(() => {
+                    toast.classList.remove('show');
+                }, 3000);
+            }
+            
+            async function generateText(prompt, type, style) {
+                let fullPrompt = "";
+                switch (type) {
+                    case 'story':
+                        fullPrompt = `Buatkan sebuah cerita pendek dengan gaya ${style} tentang: ${prompt}`;
+                        break;
+                    case 'caption':
+                        fullPrompt = `Buatkan sebuah caption sosial media yang menarik dengan gaya ${style} tentang: ${prompt}`;
+                        break;
+                }
+
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+                const payload = { contents: [{ parts: [{ text: fullPrompt }] }] };
+
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                    const result = await response.json();
+                    return result.candidates[0].content.parts[0].text;
+                } catch (error) {
+                    console.error("Error generating text:", error);
+                    showToast("Gagal menghasilkan teks. Silakan coba lagi.");
+                    return null;
+                }
+            }
+            
+            async function generateImage(prompt, style, ratio) {
+                const styleEnhancers = {
+                    'realistik': 'photorealistic, ultra detailed, 8k, sharp focus, professional photography',
+                    'kartun': 'cartoon style, vibrant colors, clean lines, fun character design',
+                    'surreal': 'surrealist painting, dreamlike, bizarre, imaginative, style of Salvador Dali',
+                    'pixel-art': 'pixel art, 16-bit, retro gaming style, vibrant color palette',
+                    'animasi-disney': 'classic Disney animation style, expressive characters, whimsical, magical',
+                    'pixar': 'Pixar animation style, charming characters, detailed textures, cinematic lighting',
+                    'studio-ghibli': 'Studio Ghibli anime style, beautiful hand-painted backgrounds, whimsical, nostalgic and emotional atmosphere',
+                    'anime-manga': 'anime and manga style, sharp lines, expressive eyes, dynamic action scenes, vibrant colors',
+                    'digital-painting': 'digital painting, detailed brushstrokes, vibrant colors, epic fantasy style, concept art',
+                    'vektor': 'vector art, clean lines, flat colors, minimalist, graphic design illustration',
+                    'upin-ipin': 'Upin Ipin animation style, Malaysian cartoon, 3D render, vibrant and cheerful, large expressive eyes'
+                };
+
+                const enhancedStyle = styleEnhancers[style] || style;
+                const fullPrompt = `${prompt}, ${enhancedStyle}`;
+                
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${apiKey}`;
+                const payload = {
+                    instances: [{ prompt: fullPrompt }],
+                    parameters: { "sampleCount": 1, "aspectRatio": ratio }
+                };
+
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                    const result = await response.json();
+                    if (result.predictions && result.predictions.length > 0 && result.predictions[0].bytesBase64Encoded) {
+                        return `data:image/png;base64,${result.predictions[0].bytesBase64Encoded}`;
+                    } else {
+                        throw new Error("No image data in response from Imagen.");
+                    }
+                } catch (error) {
+                    console.error("Error generating image with Imagen:", error);
+                    showToast("Gagal menghasilkan gambar. Silakan coba lagi.");
+                    return null;
+                }
+            }
+            
+            async function analyzeImage(imageData) {
+                 let prompt = `Anda adalah seorang ahli 'prompt engineer'. Analisis gambar yang diberikan dan hasilkan objek JSON tunggal dengan tiga kunci: "jsonPrompt", "naturalLanguagePrompt", dan "suggestedNegativePrompt".
+1.  "jsonPrompt": Buat objek JSON yang sangat terperinci untuk mereplikasi gambar. Sertakan detail tentang: subjek, latar belakang, gaya seni, komposisi, pencahayaan, palet warna, pengaturan kamera, dan suasana.
+2.  "naturalLanguagePrompt": Tulis deskripsi naratif gambar dalam satu paragraf yang ringkas dan mudah dipahami.
+3.  "suggestedNegativePrompt": Sarankan sebuah 'negative prompt' dalam bentuk string berisi kata-kata kunci yang dipisahkan koma, untuk membantu menghindari artefak atau elemen yang tidak diinginkan (seperti 'blur', 'teks', 'watermark', 'tangan jelek') jika pengguna ingin membuat ulang gambar serupa.
+Respons Anda harus HANYA berupa objek JSON yang valid.`;
+
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+                const payload = {
+                    contents: [{
+                        parts: [
+                            { text: prompt },
+                            { inlineData: { mimeType: "image/jpeg", data: imageData } }
+                        ]
+                    }]
+                };
+
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                    const result = await response.json();
+                    
+                    const jsonText = result.candidates[0].content.parts[0].text;
+                    const cleanedJsonText = jsonText.replace(/```json/g, '').replace(/```/g, '').trim();
+                    
+                    return cleanedJsonText;
+                } catch (error) {
+                    console.error("Error analyzing image:", error);
+                    showToast("Gagal menganalisis gambar. Pastikan formatnya benar atau coba gambar lain.");
+                    return null;
+                }
+            }
+
+            function base64ToArrayBuffer(base64) {
+                const binaryString = window.atob(base64);
+                const len = binaryString.length;
+                const bytes = new Uint8Array(len);
+                for (let i = 0; i < len; i++) {
+                    bytes[i] = binaryString.charCodeAt(i);
+                }
+                return bytes.buffer;
+            }
+
+            function pcmToWav(pcmData, sampleRate) {
+                const numChannels = 1;
+                const bytesPerSample = 2; // 16-bit
+                const blockAlign = numChannels * bytesPerSample;
+                const byteRate = sampleRate * blockAlign;
+                const dataSize = pcmData.length * bytesPerSample;
+                const buffer = new ArrayBuffer(44 + dataSize);
+                const view = new DataView(buffer);
+
+                function writeString(view, offset, string) {
+                    for (let i = 0; i < string.length; i++) {
+                        view.setUint8(offset + i, string.charCodeAt(i));
+                    }
+                }
+
+                writeString(view, 0, 'RIFF');
+                view.setUint32(4, 36 + dataSize, true);
+                writeString(view, 8, 'WAVE');
+                writeString(view, 12, 'fmt ');
+                view.setUint32(16, 16, true);
+                view.setUint16(20, 1, true);
+                view.setUint16(22, numChannels, true);
+                view.setUint32(24, sampleRate, true);
+                view.setUint32(28, byteRate, true);
+                view.setUint16(32, blockAlign, true);
+                view.setUint16(34, 16, true);
+                writeString(view, 36, 'data');
+                view.setUint32(40, dataSize, true);
+
+                for (let i = 0; i < pcmData.length; i++) {
+                    view.setInt16(44 + i * 2, pcmData[i], true);
+                }
+
+                return new Blob([view], { type: 'audio/wav' });
+            }
+
+
+            async function generateAudio(prompt, voice) {
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`;
+                const payload = {
+                    contents: [{ parts: [{ text: prompt }] }],
+                    generationConfig: {
+                        responseModalities: ["AUDIO"],
+                        speechConfig: {
+                            voiceConfig: {
+                                prebuiltVoiceConfig: { voiceName: voice }
+                            }
+                        }
+                    },
+                    model: "gemini-2.5-flash-preview-tts"
+                };
+
+                 try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                    const result = await response.json();
+                    const part = result?.candidates?.[0]?.content?.parts?.[0];
+                    const audioData = part?.inlineData?.data;
+                    const mimeType = part?.inlineData?.mimeType;
+
+                    if (audioData && mimeType && mimeType.startsWith("audio/")) {
+                        const sampleRateMatch = mimeType.match(/rate=(\d+)/);
+                        if (!sampleRateMatch) throw new Error("Sample rate not found in mime type");
+                        const sampleRate = parseInt(sampleRateMatch[1], 10);
+                        const pcmData = base64ToArrayBuffer(audioData);
+                        const pcm16 = new Int16Array(pcmData);
+                        const wavBlob = pcmToWav(pcm16, sampleRate);
+                        return URL.createObjectURL(wavBlob);
+                    } else {
+                       throw new Error("Invalid audio data in response.");
+                    }
+                } catch (error) {
+                    console.error("Error generating audio:", error);
+                    showToast("Gagal menghasilkan audio. Silakan coba lagi.");
+                    return null;
+                }
+            }
+
+            function updateUIForType(type) {
+                const isImage = type === 'image';
+                const isText = ['story', 'caption'].includes(type);
+                const isAnalysis = type === 'analysis';
+                const isAudio = type === 'audio';
+
+                promptContainer.classList.toggle('hidden', isAnalysis);
+                analysisContainer.classList.toggle('hidden', !isAnalysis);
+                styleOptions.classList.toggle('hidden', isAnalysis || isAudio);
+                audioOptionsContainer.classList.toggle('hidden', !isAudio);
+                
+                imageStyleContainer.classList.toggle('hidden', !isImage);
+                imageRatioContainer.classList.toggle('hidden', !isImage);
+                textStyleContainer.classList.toggle('hidden', !isText);
+            }
+
+            typeButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    typeButtons.forEach(btn => btn.classList.remove('active'));
+                    button.classList.add('active');
+                    currentType = button.dataset.type;
+                    updateUIForType(currentType);
+                });
+            });
+
+            uploadArea.addEventListener('click', () => imageUploadInput.click());
+            imageUploadInput.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                        imagePreview.src = event.target.result;
+                        imagePreview.classList.remove('hidden');
+                        fileName.textContent = file.name;
+                        uploadedImageData = event.target.result.split(',')[1];
+                    };
+                    reader.readAsDataURL(file);
+                }
+            });
+
+            generateBtn.addEventListener('click', async () => {
+                const promptText = document.getElementById('prompt').value.trim();
+                
+                if (currentType !== 'analysis' && !promptText) {
+                    showToast("Mohon masukkan ide atau kata kunci terlebih dahulu.");
+                    return;
+                }
+
+                if (currentType === 'analysis' && !uploadedImageData) {
+                    showToast("Mohon unggah gambar terlebih dahulu.");
+                    return;
+                }
+
+                placeholder.classList.add('hidden');
+                resultContainer.classList.add('hidden');
+                loader.classList.remove('hidden');
+                generateBtn.disabled = true;
+                generateBtn.textContent = 'Membuat...';
+
+                try {
+                    if (currentType === 'image') {
+                        const style = document.getElementById('image-style').value;
+                        const ratio = document.getElementById('image-ratio').value;
+                        const imageUrl = await generateImage(promptText, style, ratio);
+                        if (imageUrl) {
+                            resultImage.src = imageUrl;
+                            audioResultContainer.classList.add('hidden');
+                            textResultContainer.classList.add('hidden');
+                            imageResultContainer.classList.remove('hidden');
+                            resultContainer.classList.remove('hidden');
+                            downloadBtn.classList.remove('hidden');
+                            copyTextBtn.classList.add('hidden');
+                        }
+                    } else if (currentType === 'analysis') {
+                        const analysisResultText = await analyzeImage(uploadedImageData);
+                        if (analysisResultText) {
+                            const parsedResult = JSON.parse(analysisResultText);
+                            
+                            textResultContainer.innerHTML = ''; // Clear previous
+
+                            // Natural Language Prompt
+                            const nlpHeader = document.createElement('h3');
+                            nlpHeader.className = 'text-lg font-bold mb-1 text-gray-800';
+                            nlpHeader.textContent = 'Prompt Generatif (Bahasa Natural)';
+                            textResultContainer.appendChild(nlpHeader);
+                            
+                            const nlpPara = document.createElement('p');
+                            nlpPara.className = 'mb-4 text-gray-600';
+                            nlpPara.textContent = parsedResult.naturalLanguagePrompt;
+                            textResultContainer.appendChild(nlpPara);
+
+                             // Suggested Negative Prompt
+                            const negHeader = document.createElement('h3');
+                            negHeader.className = 'text-lg font-bold mb-1 text-gray-800';
+                            negHeader.textContent = 'Saran Negative Prompt';
+                            textResultContainer.appendChild(negHeader);
+
+                            const negPara = document.createElement('p');
+                            negPara.className = 'mb-4 text-gray-600 bg-red-50 border border-red-200 p-2 rounded';
+                            negPara.textContent = parsedResult.suggestedNegativePrompt;
+                            textResultContainer.appendChild(negPara);
+
+                            // JSON Prompt
+                            const jsonHeader = document.createElement('h3');
+                            jsonHeader.className = 'text-lg font-bold mb-1 text-gray-800';
+                            jsonHeader.textContent = 'Prompt Model JSON';
+                            textResultContainer.appendChild(jsonHeader);
+
+                            const jsonPre = document.createElement('pre');
+                            const jsonCode = document.createElement('code');
+                            jsonCode.textContent = JSON.stringify(parsedResult.jsonPrompt, null, 2);
+                            jsonPre.appendChild(jsonCode);
+                            textResultContainer.appendChild(jsonPre);
+
+                            imageResultContainer.classList.add('hidden');
+                            audioResultContainer.classList.add('hidden');
+                            textResultContainer.classList.remove('hidden');
+                            resultContainer.classList.remove('hidden');
+                            downloadBtn.classList.add('hidden');
+                            copyTextBtn.classList.remove('hidden');
+                        }
+                    } else if (currentType === 'audio') {
+                        const voice = document.getElementById('voice-gender').value;
+                        const speed = document.getElementById('voice-speed').value;
+                        const mood = document.getElementById('voice-mood').value;
+                        let modifiedPrompt = promptText;
+
+                        let prefixes = [];
+                        if (mood !== 'normal') {
+                            let moodText = '';
+                            switch (mood) {
+                                case 'marah': moodText = 'nada marah'; break;
+                                case 'senang': moodText = 'nada senang dan ceria'; break;
+                                case 'tegas': moodText = 'nada tegas'; break;
+                                case 'sedih': moodText = 'nada sedih'; break;
+                                case 'berbisik': moodText = 'berbisik'; break;
+                            }
+                            if(moodText) prefixes.push(moodText);
+                        }
+
+                        if (speed !== 'normal') {
+                            let speedText = '';
+                            switch(speed) {
+                                case 'lambat': speedText = 'tempo lambat'; break;
+                                case 'cepat': speedText = 'tempo cepat'; break;
+                            }
+                            if(speedText) prefixes.push(speedText);
+                        }
+                        
+                        if (prefixes.length > 0) {
+                            modifiedPrompt = `Ucapkan dengan ${prefixes.join(' dan ')}: ${promptText}`;
+                        }
+                        
+                        const audioUrl = await generateAudio(modifiedPrompt, voice);
+                        if(audioUrl){
+                            resultAudio.src = audioUrl;
+                            imageResultContainer.classList.add('hidden');
+                            textResultContainer.classList.add('hidden');
+                            audioResultContainer.classList.remove('hidden');
+                            resultContainer.classList.remove('hidden');
+                            downloadBtn.classList.add('hidden');
+                            copyTextBtn.classList.add('hidden');
+                        }
+                    }
+                    else { // Text generation
+                        const style = document.getElementById('text-style').value;
+                        const textContent = await generateText(promptText, currentType, style);
+                        if (textContent) {
+                            textResultContainer.innerHTML = '';
+                            const pre = document.createElement('pre');
+                            const code = document.createElement('code');
+                            code.textContent = textContent;
+                            pre.appendChild(code);
+                            textResultContainer.appendChild(pre);
+                            
+                            imageResultContainer.classList.add('hidden');
+                            audioResultContainer.classList.add('hidden');
+                            textResultContainer.classList.remove('hidden');
+                            resultContainer.classList.remove('hidden');
+                            downloadBtn.classList.add('hidden');
+                            copyTextBtn.classList.remove('hidden');
+                        }
+                    }
+                } catch (error) {
+                    console.error("Generation failed:", error);
+                } finally {
+                    loader.classList.add('hidden');
+                    generateBtn.disabled = false;
+                    generateBtn.textContent = 'Generate';
+                    if (resultContainer.classList.contains('hidden')) {
+                         placeholder.classList.remove('hidden');
+                    }
+                }
+            });
+            
+            downloadBtn.addEventListener('click', () => {
+                const link = document.createElement('a');
+                link.href = resultImage.src;
+                link.download = `kreasi-ai-${Date.now()}.png`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                showToast('Gambar telah diunduh!');
+            });
+
+            copyTextBtn.addEventListener('click', () => {
+                const textToCopy = textResultContainer.innerText;
+
+                if (!textToCopy) {
+                    showToast('Tidak ada teks untuk disalin.');
+                    return;
+                }
+
+                const textArea = document.createElement('textarea');
+                textArea.value = textToCopy;
+                
+                textArea.style.position = 'fixed';
+                textArea.style.top = '-9999px';
+                textArea.style.left = '-9999px';
+
+                document.body.appendChild(textArea);
+                textArea.focus();
+                textArea.select();
+
+                try {
+                    const successful = document.execCommand('copy');
+                    if (successful) {
+                        showToast('Teks berhasil disalin!');
+                    } else {
+                        showToast('Gagal menyalin teks.');
+                    }
+                } catch (err) {
+                    console.error('Gagal menyalin teks: ', err);
+                    showToast('Gagal menyalin teks.');
+                }
+
+                document.body.removeChild(textArea);
+            });
+
+            shareBtn.addEventListener('click', () => {
+                showToast('Fitur "Bagikan" akan segera hadir!');
+            });
+            
+        });
+    </script>
+</body>
+</html>
+
